@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Three years of us</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e3d4ba;color:#453323;display:grid;place-items:center;min-height:100svh;font:1rem Georgia,serif}main{background:#faf1df;border:1px solid #bb9d73;padding:clamp(2rem,8vw,5rem);max-width:95vw;box-shadow:0 8px 30px #68482924}h1{font-weight:normal;font-size:clamp(2rem,7vw,3.5rem);margin:0 0 2rem}label,input,button{display:block;width:100%}input,button{font:inherit;padding:.8rem;margin-top:.4rem;border:1px solid #947a5a}button{background:#54422e;color:white;cursor:pointer;margin-top:1rem}p{max-width:23rem}
+</style><main><h1>Three years <i>of us.</i></h1><form><label>Scrapbook password<input required type="password" autocomplete="current-password"></label><button>Open scrapbook</button><p role="status"></p></form></main>
+<script>
+document.querySelector('form').onsubmit=async event=>{
+ event.preventDefault();
+ const button=document.querySelector('button'),status=document.querySelector('[role=status]'),input=document.querySelector('input');
+ button.disabled=true;status.textContent='Opening your scrapbook…';
+ try{
+  const response=await fetch('./book.bin');
+  if(!response.ok)throw Error('download');
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(input.value),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes.slice(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+  const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.slice(28));
+  const html=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+  input.value='';document.open();document.write(html);document.close();
+ }catch(error){status.textContent=error.name==='OperationError'?'That password didn’t open the scrapbook. Try again.':'Couldn’t load the scrapbook. Refresh and try again.';button.disabled=false;}
+};
+</script></html>
